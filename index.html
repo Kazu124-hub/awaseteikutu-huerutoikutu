@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>あわせていくつ ふえるといくつ フラッシュカード</title>
+    <style>
+        /* 画面全体を固定してスクロールを禁止 */
+        body, html {
+            margin: 0; padding: 0;
+            height: 100%; width: 100%;
+            overflow: hidden; 
+            font-family: 'Hiragino Maru Gothic Pro', 'Meiryo', sans-serif;
+            background-color: #f0f8ff;
+            color: #333;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        /* 画面切り替えのベース */
+        .screen { 
+            display: none; 
+            height: 100%; 
+            width: 100%; 
+            box-sizing: border-box; 
+        }
+
+        /* メニュー画面 */
+        #menu-screen.active { 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            overflow-y: auto; 
+        }
+        h1 {
+            background-color: #ffb6c1;
+            padding: 15px;
+            margin: 0 0 20px 0;
+            width: 100%;
+            text-align: center;
+            font-size: clamp(20px, 4vh, 30px);
+            cursor: pointer;
+            box-sizing: border-box;
+        }
+        .menu-container {
+            max-width: 700px;
+            width: 90%;
+            background-color: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .btn-level {
+            display: inline-block;
+            padding: 2vh 3vw; 
+            margin: 1vh;
+            font-size: clamp(18px, 3vh, 26px);
+            font-weight: bold;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            width: 85%;
+            line-height: 1.4;
+            transition: transform 0.1s;
+        }
+        .btn-level:active { transform: translateY(4px); }
+        .btn-level1 { background-color: #FFB347; box-shadow: 0 6px #CC8400; }
+        .btn-level2 { background-color: #77DD77; box-shadow: 0 6px #3CB371; }
+        .btn-level3 { background-color: #AEC6CF; box-shadow: 0 6px #4682B4; }
+        .btn-level4 { background-color: #CFC6AE; box-shadow: 0 6px #8B7D6B; }
+
+        /* フラッシュカード画面 */
+        #flashcard-screen.active { 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center;
+            justify-content: space-between; 
+            padding: 2% 4%;
+        }
+
+        /* 1. ヘッダーエリア */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            max-width: 900px;
+            height: 8%;
+        }
+        .status {
+            font-size: clamp(16px, 3.5vh, 28px);
+            font-weight: bold;
+            color: #666;
+        }
+        .header-buttons {
+            display: flex;
+            gap: 10px;
+        }
+        .btn-toggle {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 1vh 2vw;
+            font-size: clamp(14px, 2.5vh, 20px);
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 4px #388E3C;
+        }
+        .btn-toggle:active { transform: translateY(4px); box-shadow: none; }
+        
+        .btn-quit {
+            background-color: #999;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 1vh 2vw;
+            font-size: clamp(14px, 2.5vh, 20px);
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 4px #666;
+        }
+        .btn-quit:active { transform: translateY(4px); box-shadow: none; }
+
+        /* 2. ブロックエリア */
+        .blocks-container {
+            width: 100%;
+            max-width: 900px;
+            height: 25%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: white;
+            border-radius: 15px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            transition: all 0.3s ease;
+        }
+        
+        .block-group {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: center;
+            gap: 5px;
+            min-width: 100px;
+        }
+        
+        .block-row {
+            display: flex;
+            gap: 5px;
+        }
+        .block {
+            width: clamp(25px, 6vw, 50px);
+            height: clamp(25px, 6vw, 50px);
+            border: 3px solid #333;
+            border-radius: 6px;
+        }
+        .block-left { background-color: #FFD700; }
+        .block-right { background-color: #00BFFF; }
+        
+        .operator {
+            font-size: clamp(40px, 8vh, 80px);
+            margin: 0 5vw;
+            color: #666;
+            font-weight: bold;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(20vw); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        .animate-zouka { animation: slideIn 0.8s ease-out forwards; }
+
+        /* 3. 式エリア */
+        .flashcard {
+            height: 20%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: clamp(70px, 14vh, 140px);
+            font-weight: bold;
+            letter-spacing: 20px;
+            transition: all 0.3s ease;
+        }
+
+        /* 4. 答えエリア */
+        .answer {
+            height: 25%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: clamp(90px, 18vh, 180px);
+            color: #E60000;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+
+        /* 5. ボタンエリア */
+        .action-area {
+            height: 15%;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 2%;
+        }
+        .btn-action {
+            background-color: #FF69B4;
+            box-shadow: 0 8px #C71585;
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-weight: bold;
+            font-size: clamp(26px, 5vh, 45px);
+            width: 85%;
+            max-width: 500px;
+            height: 90%;
+            cursor: pointer;
+            transition: all 0.1s;
+        }
+        .btn-action:active {
+            box-shadow: 0 0 #C71585;
+            transform: translateY(8px);
+        }
+
+        /* ==========================================
+           【追加】ブロックなし（no-blocks）モードのスタイル
+           ========================================== */
+        .no-blocks .blocks-container {
+            display: none; /* ブロックエリアを消す */
+        }
+        .no-blocks .flashcard {
+            height: 40%; /* 式のエリアを広げる */
+            font-size: clamp(90px, 20vh, 220px); /* フォントサイズをより大きく */
+        }
+        .no-blocks .answer {
+            height: 35%; /* 答えのエリアを広げる */
+            font-size: clamp(110px, 22vh, 240px); /* フォントサイズをより大きく */
+        }
+
+        /* 教師用設定モーダル */
+        #settings-modal {
+            display: none; position: fixed; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: white; padding: 30px; border-radius: 15px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5); z-index: 1000;
+            font-size: 18px; width: 80%; max-width: 400px;
+        }
+        #settings-modal h3 { margin-top: 0; color: #333; border-bottom: 2px solid #ccc; padding-bottom: 10px; }
+        .overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.3); z-index: 999;
+        }
+        .setting-item { margin-bottom: 20px; }
+        .close-btn { background-color: #666; padding: 10px 20px; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; }
+    </style>
+</head>
+<body>
+
+    <div class="overlay" id="overlay"></div>
+    <div id="settings-modal">
+        <h3>⚙️ 教師用設定</h3>
+        <p style="font-size:14px; color:#666;">※この画面はタイトルを5回タップすると開きます。</p>
+        <div class="setting-item">
+            <label><input type="checkbox" id="setting-sound" checked style="transform: scale(1.5); margin-right:10px;"> 効果音を鳴らす</label>
+        </div>
+        <div class="setting-item">
+            <label>出題数 (1プレイ): 
+                <select id="setting-q-count" style="font-size: 18px; padding: 5px;">
+                    <option value="all">すべての問題</option>
+                    <option value="10">ランダムに10問</option>
+                    <option value="5">ランダムに5問</option>
+                </select>
+            </label>
+        </div>
+        <div style="text-align:center;">
+            <button class="close-btn" onclick="closeSettings()">設定を保存して閉じる</button>
+        </div>
+    </div>
+
+    <div id="menu-screen" class="screen active">
+        <h1 onclick="onTitleTap()">あわせていくつ ふえるといくつ</h1>
+        <div class="menu-container">
+            <h2>れべるを えらんでね</h2>
+            <button class="btn-level btn-level1" onclick="startLevel(1)">レベル１<br><span style="font-size:0.7em">あわせていくつ（こたえ５まで）</span></button><br>
+            <button class="btn-level btn-level2" onclick="startLevel(2)">レベル２<br><span style="font-size:0.7em">ふえるといくつ①（こたえ１０まで）</span></button><br>
+            <button class="btn-level btn-level3" onclick="startLevel(3)">レベル３<br><span style="font-size:0.7em">ふえるといくつ②（いろいろ）</span></button><br>
+            <button class="btn-level btn-level4" onclick="startLevel(4)">レベル４<br><span style="font-size:0.7em">０のたしざん</span></button>
+        </div>
+    </div>
+
+    <div id="flashcard-screen" class="screen">
+        <div class="header">
+            <div class="status" id="question-status">もんだい: 1 / 10</div>
+            <div class="header-buttons">
+                <button class="btn-toggle" id="btn-toggle-blocks" onclick="toggleBlocks()">🔲 ブロックなし</button>
+                <button class="btn-quit" onclick="returnToMenu()">🔙 やめる</button>
+            </div>
+        </div>
+        
+        <div class="blocks-container" id="blocks-area"></div>
+
+        <div class="flashcard" id="expression">３ ＋ ２</div>
+        
+        <div class="answer" id="answer-area"></div>
+
+        <div class="action-area">
+            <button class="btn-action" id="btn-show-answer" onclick="showAnswer()">こたえを みる ▶</button>
+            <button class="btn-action" id="btn-next" onclick="nextQuestion()" style="display:none;">つぎへ ▶</button>
+        </div>
+    </div>
+
+    <script>
+        // 音声設定
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+        function initAudio() {
+            if (!audioCtx) audioCtx = new AudioContext();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+        function playSound(type) {
+            if (!document.getElementById('setting-sound').checked) return;
+            initAudio();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            const now = audioCtx.currentTime;
+
+            if (type === 'click') {
+                osc.type = 'sine'; osc.frequency.setValueAtTime(800, now);
+                osc.frequency.exponentialRampToValueAtTime(300, now + 0.1);
+                gain.gain.setValueAtTime(0.2, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                osc.start(now); osc.stop(now + 0.1);
+            } else if (type === 'answer') {
+                osc.type = 'sine'; osc.frequency.setValueAtTime(659.25, now); osc.frequency.setValueAtTime(880.00, now + 0.1);
+                gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(0.3, now + 0.02); gain.gain.linearRampToValueAtTime(0, now + 0.4);
+                osc.start(now); osc.stop(now + 0.4);
+            } else if (type === 'finish') {
+                osc.type = 'triangle'; osc.frequency.setValueAtTime(523.25, now); osc.frequency.setValueAtTime(659.25, now + 0.2);
+                osc.frequency.setValueAtTime(783.99, now + 0.4); osc.frequency.setValueAtTime(1046.50, now + 0.6);
+                gain.gain.setValueAtTime(0.3, now); gain.gain.linearRampToValueAtTime(0, now + 1.2);
+                osc.start(now); osc.stop(now + 1.2);
+            }
+        }
+
+        // 教師用設定
+        let titleTapCount = 0; let tapTimer;
+        function onTitleTap() {
+            titleTapCount++; clearTimeout(tapTimer);
+            if (titleTapCount >= 5) {
+                document.getElementById('settings-modal').style.display = 'block';
+                document.getElementById('overlay').style.display = 'block';
+                titleTapCount = 0;
+            } else {
+                tapTimer = setTimeout(() => { titleTapCount = 0; }, 1500);
+            }
+        }
+        function closeSettings() {
+            playSound('click');
+            document.getElementById('settings-modal').style.display = 'none';
+            document.getElementById('overlay').style.display = 'none';
+        }
+
+        // ロジック
+        let questions = []; 
+        let currentIndex = 0;
+        let isBlockVisible = true; // ブロックの表示状態を管理
+
+        // ブロックの表示・非表示を切り替える関数
+        function toggleBlocks() {
+            playSound('click');
+            isBlockVisible = !isBlockVisible;
+            const screen = document.getElementById('flashcard-screen');
+            const btn = document.getElementById('btn-toggle-blocks');
+            
+            if (isBlockVisible) {
+                // ブロックありモード
+                screen.classList.remove('no-blocks');
+                btn.innerText = '🔲 ブロックなし';
+                btn.style.backgroundColor = '#4CAF50';
+                btn.style.boxShadow = '0 4px #388E3C';
+            } else {
+                // ブロックなしモード
+                screen.classList.add('no-blocks');
+                btn.innerText = '🟦 ブロックあり';
+                btn.style.backgroundColor = '#FFA500'; // 目立つオレンジ色に
+                btn.style.boxShadow = '0 4px #CC8400';
+            }
+        }
+
+        function generateQuestions(level) {
+            let qList = [];
+            if (level === 1) {
+                for (let x = 1; x <= 4; x++) {
+                    for (let y = 1; y <= 4; y++) {
+                        if (x + y <= 5) qList.push({ x: x, y: y, type: 'gappei' });
+                    }
+                }
+            } else if (level === 2) {
+                for (let x = 6; x <= 9; x++) {
+                    for (let y = 1; y <= 5; y++) {
+                        if (x + y <= 10) qList.push({ x: x, y: y, type: 'zouka' });
+                    }
+                }
+                for (let x = 1; x <= 5; x++) {
+                    for (let y = 1; y <= 9; y++) {
+                        if (x + y >= 5 && x + y <= 10) qList.push({ x: x, y: y, type: 'zouka' });
+                    }
+                }
+            } else if (level === 3) {
+                for (let x = 1; x <= 5; x++) {
+                    for (let y = 1; y <= 9; y++) {
+                        if (x + y >= 5 && x + y <= 10) {
+                            qList.push({ x: x, y: y, type: Math.random() > 0.5 ? 'zouka' : 'gappei' });
+                        }
+                    }
+                }
+            } else if (level === 4) {
+                for (let y = 0; y <= 10; y++) {
+                    qList.push({ x: 0, y: y, type: 'gappei' });
+                    if (y !== 0) qList.push({ x: y, y: 0, type: 'zouka' });
+                }
+            }
+
+            for (let i = qList.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [qList[i], qList[j]] = [qList[j], qList[i]];
+            }
+
+            const qCountSetting = document.getElementById('setting-q-count').value;
+            if (qCountSetting !== 'all') {
+                const limit = parseInt(qCountSetting, 10);
+                if (qList.length > limit) qList = qList.slice(0, limit);
+            }
+            return qList;
+        }
+
+        function switchScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        function startLevel(level) {
+            playSound('click');
+            questions = generateQuestions(level);
+            currentIndex = 0;
+            switchScreen('flashcard-screen');
+            displayQuestion();
+        }
+
+        function displayQuestion() {
+            let q = questions[currentIndex];
+            document.getElementById('question-status').innerText = `もんだい: ${currentIndex + 1} / ${questions.length}`;
+            
+            let exStr = `${q.x} ＋ ${q.y}`.replace(/[0-9]/g, s => String.fromCharCode(s.charCodeAt(0) + 0xFEE0));
+            document.getElementById('expression').innerText = exStr;
+            
+            document.getElementById('answer-area').innerText = '';
+            document.getElementById('btn-show-answer').style.display = 'inline-block';
+            document.getElementById('btn-next').style.display = 'none';
+
+            drawBlocks(q.x, q.y, q.type);
+        }
+
+        function createBlockGroup(count, type) {
+            let group = document.createElement('div');
+            group.className = 'block-group';
+            
+            if (count === 0) {
+                group.style.alignItems = 'center';
+                group.innerHTML = '<span style="color:#aaa; font-size:clamp(16px, 3vh, 24px);">（なし）</span>';
+                return group;
+            }
+
+            let row1 = document.createElement('div');
+            row1.className = 'block-row';
+            let row2 = document.createElement('div');
+            row2.className = 'block-row';
+
+            for (let i = 0; i < count; i++) {
+                let b = document.createElement('div');
+                b.className = 'block block-' + type;
+                if (i < 5) {
+                    row1.appendChild(b);
+                } else {
+                    row2.appendChild(b);
+                }
+            }
+            
+            group.appendChild(row1);
+            if (count > 5) {
+                group.appendChild(row2);
+            }
+            
+            return group;
+        }
+
+        function drawBlocks(x, y, type) {
+            let container = document.getElementById('blocks-area');
+            container.innerHTML = '';
+
+            let leftGroup = createBlockGroup(x, 'left');
+            
+            let op = document.createElement('div');
+            op.className = 'operator';
+            op.innerHTML = type === 'zouka' ? '⬅' : '＋';
+
+            let rightGroup = createBlockGroup(y, 'right');
+            if (type === 'zouka') rightGroup.classList.add('animate-zouka');
+
+            container.appendChild(leftGroup);
+            container.appendChild(op);
+            container.appendChild(rightGroup);
+        }
+
+        function showAnswer() {
+            playSound('answer');
+            let q = questions[currentIndex];
+            let ans = q.x + q.y;
+            document.getElementById('answer-area').innerText = ans.toString().replace(/[0-9]/g, s => String.fromCharCode(s.charCodeAt(0) + 0xFEE0));
+            
+            document.getElementById('btn-show-answer').style.display = 'none';
+            document.getElementById('btn-next').style.display = 'inline-block';
+        }
+
+        function hideAnswer() {
+            playSound('click');
+            document.getElementById('answer-area').innerText = '';
+            document.getElementById('btn-show-answer').style.display = 'inline-block';
+            document.getElementById('btn-next').style.display = 'none';
+        }
+
+        function nextQuestion() {
+            playSound('click');
+            currentIndex++;
+            if (currentIndex >= questions.length) {
+                playSound('finish');
+                setTimeout(() => { alert("ぜんぶ おわりました！ よくがんばりました！"); returnToMenu(); }, 300);
+            } else {
+                displayQuestion();
+            }
+        }
+
+        function prevQuestion() {
+            if (currentIndex > 0) {
+                playSound('click');
+                currentIndex--;
+                displayQuestion();
+            }
+        }
+
+        function returnToMenu() {
+            playSound('click');
+            switchScreen('menu-screen');
+        }
+
+        // キーボード（矢印キー）での操作
+        document.addEventListener('keydown', (e) => {
+            if (document.getElementById('settings-modal').style.display === 'block') return;
+            
+            if (document.getElementById('flashcard-screen').classList.contains('active')) {
+                if (e.key === 'ArrowRight') {
+                    if (document.getElementById('btn-show-answer').style.display !== 'none') {
+                        showAnswer();
+                    } else {
+                        nextQuestion();
+                    }
+                } else if (e.key === 'ArrowLeft') {
+                    if (document.getElementById('btn-next').style.display !== 'none') {
+                        hideAnswer();
+                    } else {
+                        prevQuestion();
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
